@@ -20,10 +20,16 @@ private:
 
 // One SQLite connection. Owned by exactly one thread at a time: each thread
 // that touches the database opens its own Connection (never share one).
-// Every connection gets foreign keys, WAL and a busy timeout on open.
+// Every connection gets foreign keys and a busy timeout on open, and
+// read-write connections also WAL mode.
 class Connection {
 public:
-    explicit Connection(const std::string& path);
+    enum class Mode {
+        ReadWrite, // creates the file if needed; WAL journal
+        ReadOnly,  // never modifies the file (used to inspect backups)
+    };
+
+    explicit Connection(const std::string& path, Mode mode = Mode::ReadWrite);
     ~Connection();
 
     Connection(const Connection&) = delete;

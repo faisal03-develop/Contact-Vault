@@ -16,7 +16,27 @@ add_library(contactvault_core
     src/db/Statement.cpp
     src/db/Transaction.cpp
     src/db/Migrations.cpp
+    src/os/AtomicFile.cpp
+    src/os/InstanceLock.cpp
     src/os/Paths.cpp
+    src/os/SignalPipe.cpp
+    src/os/Worker.cpp
+    src/repo/ContactRepository.cpp
+    src/services/BackupService.cpp
+    src/services/ContactService.cpp
+    src/services/CsvService.cpp
+    src/services/GroupService.cpp
+    src/services/StatsService.cpp
+    src/ui/Console.cpp
+    src/ui/ContactScreens.cpp
+    src/ui/DataScreens.cpp
+    src/ui/GroupScreens.cpp
+    src/ui/LineReader.cpp
+    src/ui/Terminal.cpp
+    src/util/Config.cpp
+    src/util/Csv.cpp
+    src/util/Logger.cpp
+    src/util/Validation.cpp
 )
 target_include_directories(contactvault_core PUBLIC include)
 target_link_libraries(contactvault_core PUBLIC SQLite::SQLite3 Threads::Threads)
@@ -33,4 +53,16 @@ if(CONTACTVAULT_BUILD_TESTS)
     add_executable(contactvault_tests tests/db_tests.cpp)
     target_link_libraries(contactvault_tests PRIVATE contactvault_core)
     add_test(NAME db_tests COMMAND contactvault_tests)
+
+    add_executable(contactvault_os_tests tests/os_tests.cpp)
+    target_link_libraries(contactvault_os_tests PRIVATE contactvault_core)
+    add_test(NAME os_tests COMMAND contactvault_os_tests)
+
+    add_executable(contactvault_contact_tests tests/contact_tests.cpp)
+    target_link_libraries(contactvault_contact_tests PRIVATE contactvault_core)
+    add_test(NAME contact_tests COMMAND contactvault_contact_tests)
+
+    add_executable(contactvault_data_tests tests/data_tests.cpp)
+    target_link_libraries(contactvault_data_tests PRIVATE contactvault_core)
+    add_test(NAME data_tests COMMAND contactvault_data_tests)
 endif()
