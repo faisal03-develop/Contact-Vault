@@ -69,8 +69,12 @@ public:
     std::optional<std::uint64_t> submit(std::string name, JobFunction job);
 
     std::vector<JobInfo> jobs() const;
+    // True when no job is queued or running.
+    bool idle() const;
     // Jobs that finished since the previous call, for one-line notices.
     std::vector<JobInfo> takeFinished();
+    // Skips the notice for a job whose result the UI already showed.
+    void dismissNotice(std::uint64_t id);
 
     // Cancels the running job, marks queued jobs cancelled and joins the
     // thread. Idempotent. Waits for the running job's next checkpoint().
