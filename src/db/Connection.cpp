@@ -12,8 +12,10 @@ namespace {
 constexpr int kBusyTimeoutMs = 5000;
 }
 
-Connection::Connection(const std::string& path) {
-    const int flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX;
+Connection::Connection(const std::string& path, Mode mode) {
+    const int flags = (mode == Mode::ReadOnly ? SQLITE_OPEN_READONLY
+                                              : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE) |
+                      SQLITE_OPEN_NOMUTEX;
     const int rc = sqlite3_open_v2(path.c_str(), &db_, flags, nullptr);
     if (rc != SQLITE_OK) {
         // sqlite3_open_v2 may allocate a handle even on failure.
@@ -26,9 +28,11 @@ Connection::Connection(const std::string& path) {
     sqlite3_busy_timeout(db_, kBusyTimeoutMs);
 
     try {
-        exec("PRAGMA foreign_keys = ON;"
-             "PRAGMA journal_mode = WAL;"
-             "PRAGMA synchronous = NORMAL;");
+        exec("PRAGMA foreign_keys = ON;");
+        if (mode == Mode::ReadWrite) {
+            exec("PRAGMA journal_mode = WAL;"
+                 "PRAGMA synchronous = NORMAL;");
+        }
     } catch (...) {
         close();
         throw;

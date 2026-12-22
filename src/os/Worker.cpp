@@ -4,6 +4,7 @@
 
 #include <pthread.h>
 
+#include <algorithm>
 #include <csignal>
 #include <exception>
 #include <system_error>
@@ -79,6 +80,16 @@ std::vector<JobInfo> Worker::jobs() const {
     return jobs_;
 }
 
+bool Worker::idle() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (const auto& job : jobs_) {
+        if (job.state == JobState::Queued || job.state == JobState::Running) {
+            return false;
+        }
+    }
+    return true;
+}
+
 std::vector<JobInfo> Worker::takeFinished() {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<JobInfo> finished;
@@ -89,6 +100,12 @@ std::vector<JobInfo> Worker::takeFinished() {
     }
     unannounced_.clear();
     return finished;
+}
+
+void Worker::dismissNotice(std::uint64_t id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    unannounced_.erase(std::remove(unannounced_.begin(), unannounced_.end(), id),
+                       unannounced_.end());
 }
 
 void Worker::stop() {

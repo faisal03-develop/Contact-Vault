@@ -1,9 +1,14 @@
 #include "db/Connection.h"
 #include "db/Migrations.h"
+#include "os/InstanceLock.h"
 #include "os/Paths.h"
 #include "os/SignalPipe.h"
 #include "os/Worker.h"
+#include "services/ContactService.h"
+#include "services/GroupService.h"
 #include "ui/Console.h"
+#include "ui/Terminal.h"
+#include "util/Config.h"
 #include "util/Logger.h"
 
 #include <sys/stat.h>
@@ -26,6 +31,8 @@ int main() {
 
         const os::AppPaths paths = os::resolvePaths();
         os::ensureDirectories(paths);
+        // One instance at a time: held until main() returns (or the process dies).
+        const os::InstanceLock lock(paths.stateDir / "contactvault.lock");
         util::Logger::open(paths.logFile);
         util::Logger::info("ContactVault " CONTACTVAULT_VERSION " starting, pid " +
                            std::to_string(::getpid()));
@@ -36,8 +43,12 @@ int main() {
             os::restrictFile(paths.databaseFile);
             util::Logger::info("Database ready, schema version " + std::to_string(version));
 
+            util::Config config = util::loadConfig(paths.configFile);
             os::Worker worker;
-            ui::Console console(worker, STDIN_FILENO, os::SignalPipe::fd());
+            services::ContactService contacts(conn, config.defaultCountryCode);
+            services::GroupService groups(conn);
+            ui::Terminal terminal(STDIN_FILENO, os::SignalPipe::fd());
+            ui::Console console(terminal, worker, conn, contacts, groups, paths, config);
             console.run();
 
             if (os::SignalPipe::requested()) {
@@ -53,6 +64,9 @@ int main() {
         util::Logger::info("Database closed, exiting cleanly");
         util::Logger::close();
         std::cout << "Goodbye.\n";
+    } catch (const os::AlreadyRunning& e) {
+        std::cerr << "contactvault: " << e.what() << "\n";
+        return 1;
     } catch (const std::exception& e) {
         util::Logger::error(std::string("Fatal: ") + e.what());
         std::cerr << "contactvault: " << e.what() << "\n";
