@@ -30,12 +30,12 @@ int main() {
         util::Logger::info("ContactVault " CONTACTVAULT_VERSION " starting, pid " +
                            std::to_string(::getpid()));
 
-        db::Connection conn(paths.databaseFile.string());
-        const int version = db::migrate(conn);
-        os::restrictFile(paths.databaseFile);
-        util::Logger::info("Database ready, schema version " + std::to_string(version));
-
         {
+            db::Connection conn(paths.databaseFile.string());
+            const int version = db::migrate(conn);
+            os::restrictFile(paths.databaseFile);
+            util::Logger::info("Database ready, schema version " + std::to_string(version));
+
             os::Worker worker;
             ui::Console console(worker, STDIN_FILENO, os::SignalPipe::fd());
             console.run();
@@ -48,7 +48,7 @@ int main() {
                 util::Logger::info("Shutdown requested by user");
             }
             worker.stop(); // cancels running work, joins the thread
-        }
+        } // worker, then the database connection, are destroyed here
 
         util::Logger::info("Database closed, exiting cleanly");
         util::Logger::close();
