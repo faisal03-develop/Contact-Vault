@@ -1,5 +1,4 @@
 // Phase 1 tests: database layer, migrations, paths and permissions.
-// A minimal self-contained harness; doctest replaces it when the suite grows.
 
 #include "db/Connection.h"
 #include "db/Migrations.h"
@@ -7,57 +6,16 @@
 #include "db/Transaction.h"
 #include "os/Paths.h"
 
-#include <sys/stat.h>
+#include "TestHarness.h"
 
 #include <cstdlib>
-#include <filesystem>
-#include <functional>
-#include <iostream>
 #include <string>
-#include <vector>
 
 using namespace cvault;
+using test::TempDir;
 namespace fs = std::filesystem;
 
 namespace {
-
-int g_failures = 0;
-
-#define CHECK(cond)                                                                        \
-    do {                                                                                   \
-        if (!(cond)) {                                                                     \
-            std::cerr << "  FAILED: " #cond " (" << __FILE__ << ":" << __LINE__ << ")\n"; \
-            ++g_failures;                                                                  \
-        }                                                                                  \
-    } while (0)
-
-#define CHECK_THROWS(expr)                                                       \
-    do {                                                                         \
-        bool thrown_ = false;                                                    \
-        try {                                                                    \
-            expr;                                                                \
-        } catch (const std::exception&) {                                        \
-            thrown_ = true;                                                      \
-        }                                                                        \
-        if (!thrown_) {                                                          \
-            std::cerr << "  FAILED: expected exception from " #expr " (" << __FILE__ \
-                      << ":" << __LINE__ << ")\n";                               \
-            ++g_failures;                                                        \
-        }                                                                        \
-    } while (0)
-
-// Fresh private temp directory per test, removed afterwards.
-struct TempDir {
-    fs::path path;
-    TempDir() {
-        std::string tmpl = (fs::temp_directory_path() / "cvault-test-XXXXXX").string();
-        path = ::mkdtemp(tmpl.data());
-    }
-    ~TempDir() {
-        std::error_code ec;
-        fs::remove_all(path, ec);
-    }
-};
 
 int64_t scalar(db::Connection& conn, const std::string& sql) {
     db::Statement stmt(conn, sql);
@@ -216,7 +174,7 @@ void testPathsFollowXdgAndArePrivate() {
 } // namespace
 
 int main() {
-    const std::vector<std::pair<const char*, std::function<void()>>> tests = {
+    const std::vector<test::TestCase> tests = {
         {"migration creates schema", testMigrationCreatesSchema},
         {"migration is idempotent and data persists", testMigrationIsIdempotentAndPersists},
         {"rejects newer schema", testRejectsNewerSchema},
@@ -228,17 +186,5 @@ int main() {
         {"paths follow XDG and are private", testPathsFollowXdgAndArePrivate},
     };
 
-    for (const auto& [name, fn] : tests) {
-        const int before = g_failures;
-        try {
-            fn();
-        } catch (const std::exception& e) {
-            std::cerr << "  FAILED: unexpected exception: " << e.what() << "\n";
-            ++g_failures;
-        }
-        std::cout << (g_failures == before ? "[ OK ] " : "[FAIL] ") << name << "\n";
-    }
-    std::cout << (g_failures ? "FAILURES: " + std::to_string(g_failures) : std::string("ALL PASSED"))
-              << "\n";
-    return g_failures ? EXIT_FAILURE : EXIT_SUCCESS;
+    return test::run(tests);
 }
